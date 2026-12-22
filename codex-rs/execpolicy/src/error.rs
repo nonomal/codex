@@ -1,96 +1,47 @@
-use std::path::PathBuf;
+//! Diagnostics for loading and validating a Starlark policy file.
 
-use serde::Serialize;
-
-use crate::arg_matcher::ArgMatcher;
-use crate::arg_resolver::PositionalArg;
-use serde_with::DisplayFromStr;
-use serde_with::serde_as;
+use crate::ErrorLocation;
+use crate::RuleError;
+use codex_execpolicy_rules::TextPosition;
+use codex_execpolicy_rules::TextRange;
+use starlark::codemap::FileSpan;
+use thiserror::Error;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-#[serde_as]
-#[derive(Debug, Eq, PartialEq, Serialize)]
-#[serde(tag = "type")]
+/// A failure to evaluate a policy file or validate its rules.
+#[derive(Debug, Error)]
 pub enum Error {
-    NoSpecForProgram {
-        program: String,
-    },
-    OptionMissingValue {
-        program: String,
-        option: String,
-    },
-    OptionFollowedByOptionInsteadOfValue {
-        program: String,
-        option: String,
-        value: String,
-    },
-    UnknownOption {
-        program: String,
-        option: String,
-    },
-    UnexpectedArguments {
-        program: String,
-        args: Vec<PositionalArg>,
-    },
-    DoubleDashNotSupportedYet {
-        program: String,
-    },
-    MultipleVarargPatterns {
-        program: String,
-        first: ArgMatcher,
-        second: ArgMatcher,
-    },
-    RangeStartExceedsEnd {
-        start: usize,
-        end: usize,
-    },
-    RangeEndOutOfBounds {
-        end: usize,
-        len: usize,
-    },
-    PrefixOverlapsSuffix {},
-    NotEnoughArgs {
-        program: String,
-        args: Vec<PositionalArg>,
-        arg_patterns: Vec<ArgMatcher>,
-    },
-    InternalInvariantViolation {
-        message: String,
-    },
-    VarargMatcherDidNotMatchAnything {
-        program: String,
-        matcher: ArgMatcher,
-    },
-    EmptyFileName {},
-    LiteralValueDidNotMatch {
-        expected: String,
-        actual: String,
-    },
-    InvalidPositiveInteger {
-        value: String,
-    },
-    MissingRequiredOptions {
-        program: String,
-        options: Vec<String>,
-    },
-    SedCommandNotProvablySafe {
-        command: String,
-    },
-    ReadablePathNotInReadableFolders {
-        file: PathBuf,
-        folders: Vec<PathBuf>,
-    },
-    WriteablePathNotInWriteableFolders {
-        file: PathBuf,
-        folders: Vec<PathBuf>,
-    },
-    CannotCheckRelativePath {
-        file: PathBuf,
-    },
-    CannotCanonicalizePath {
-        file: String,
-        #[serde_as(as = "DisplayFromStr")]
-        error: std::io::ErrorKind,
-    },
+    #[error("starlark error: {0}")]
+    Starlark(starlark::Error),
+    #[error(transparent)]
+    Rule(#[from] RuleError),
+}
+
+impl Error {
+    /// Return the one-based source range when the failure has a span.
+    pub fn location(&self) -> Option<ErrorLocation> {
+        match self {
+            Error::Starlark(error) => error.span().map(error_location_from_file_span),
+            Error::Rule(error) => error.location(),
+        }
+    }
+}
+
+/// Convert a parser span to the one-based coordinates used for policy diagnostics.
+pub(crate) fn error_location_from_file_span(span: &FileSpan) -> ErrorLocation {
+    let resolved = span.resolve_span();
+    ErrorLocation {
+        path: span.filename().to_string(),
+        range: TextRange {
+            start: TextPosition {
+                line: resolved.begin.line + 1,
+                column: resolved.begin.column + 1,
+            },
+            end: TextPosition {
+                line: resolved.end.line + 1,
+                column: resolved.end.column + 1,
+            },
+        },
+    }
 }

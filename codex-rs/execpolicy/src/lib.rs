@@ -1,45 +1,31 @@
-#![allow(clippy::type_complexity)]
-#![allow(clippy::too_many_arguments)]
-#[macro_use]
-extern crate starlark;
+pub(crate) mod amend;
+pub(crate) mod error;
+pub(crate) mod execpolicycheck;
+pub(crate) mod parser;
+mod sandbox_migration;
 
-mod arg_matcher;
-mod arg_resolver;
-mod arg_type;
-mod error;
-mod exec_call;
-mod execv_checker;
-mod opt;
-mod policy;
-mod policy_parser;
-mod program;
-mod sed_command;
-mod valid_exec;
-
-pub use arg_matcher::ArgMatcher;
-pub use arg_resolver::PositionalArg;
-pub use arg_type::ArgType;
+pub use amend::AmendError;
+pub use amend::blocking_append_allow_prefix_rule;
+pub use amend::blocking_append_network_rule;
+pub use codex_execpolicy_rules::Decision;
+pub use codex_execpolicy_rules::Error as RuleError;
+pub use codex_execpolicy_rules::ErrorLocation;
+pub use codex_execpolicy_rules::Evaluation;
+pub use codex_execpolicy_rules::MatchOptions;
+pub use codex_execpolicy_rules::NetworkRuleProtocol;
+pub use codex_execpolicy_rules::PatternToken;
+pub use codex_execpolicy_rules::Policy;
+pub use codex_execpolicy_rules::PrefixPattern;
+pub use codex_execpolicy_rules::PrefixRule;
+pub use codex_execpolicy_rules::RequirementsExecPolicy;
+pub use codex_execpolicy_rules::Rule;
+pub use codex_execpolicy_rules::RuleMatch;
+pub use codex_execpolicy_rules::RuleRef;
+pub use codex_execpolicy_rules::TextPosition;
+pub use codex_execpolicy_rules::TextRange;
+pub use codex_execpolicy_rules::rule;
 pub use error::Error;
 pub use error::Result;
-pub use exec_call::ExecCall;
-pub use execv_checker::ExecvChecker;
-pub use opt::Opt;
-pub use policy::Policy;
-pub use policy_parser::PolicyParser;
-pub use program::Forbidden;
-pub use program::MatchedExec;
-pub use program::NegativeExamplePassedCheck;
-pub use program::PositiveExampleFailedCheck;
-pub use program::ProgramSpec;
-pub use sed_command::parse_sed_command;
-pub use valid_exec::MatchedArg;
-pub use valid_exec::MatchedFlag;
-pub use valid_exec::MatchedOpt;
-pub use valid_exec::ValidExec;
-
-const DEFAULT_POLICY: &str = include_str!("default.policy");
-
-pub fn get_default_policy() -> starlark::Result<Policy> {
-    let parser = PolicyParser::new("#default", DEFAULT_POLICY);
-    parser.parse()
-}
+pub use execpolicycheck::ExecPolicyCheckCommand;
+pub use parser::PolicyParser;
+pub use sandbox_migration::prefix_rule_migration;
